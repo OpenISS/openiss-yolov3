@@ -11,14 +11,15 @@ import os
 from collections import defaultdict
 
 import numpy as np
+import tensorflow as tf
+tf.compat.v1.disable_eager_execution()
 from keras import backend as K
 from keras.layers import (Conv2D, Input, ZeroPadding2D, Add,
-                          UpSampling2D, MaxPooling2D, Concatenate)
-from keras.layers.advanced_activations import LeakyReLU
-from keras.layers.normalization import BatchNormalization
+                          UpSampling2D, MaxPooling2D, Concatenate,
+                          LeakyReLU, BatchNormalization)
 from keras.models import Model
 from keras.regularizers import l2
-from keras.utils.vis_utils import plot_model as plot
+from keras.utils import plot_model as plot
 
 
 parser = argparse.ArgumentParser(description='Darknet To Keras Converter.')
