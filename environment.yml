@@ -1,0 +1,21 @@
+# Conda environment for OpenISS keras-yolo3 on SPEED HPC.
+# TensorFlow 2.15 with bundled CUDA 12.2 libraries runs on both CPU and
+# NVIDIA GPU nodes (V100, A2, A100) without loading a CUDA module.
+# The conda opencv package includes Qt GUI support required for --interactive.
+name: yolo-env
+channels:
+  - defaults
+dependencies:
+  - python=3.10
+  - numpy=1.26.4
+  - opencv=4.10.0
+  - pip
+  - pip:
+      - tensorflow[and-cuda]==2.15.1
+      - keras==2.15.0
+      - pillow==12.3.0
+      - h5py==3.7.0
+      - scipy==1.10.1
+      - matplotlib
+      - tqdm
+      - pyyaml
