@@ -11,10 +11,7 @@ from tqdm import tqdm
 
 
 import tensorflow as tf
-from keras.backend.tensorflow_backend import set_session
-config = tf.ConfigProto()
-config.gpu_options.per_process_gpu_memory_fraction = 0.3
-set_session(tf.Session(config=config))
+tf.compat.v1.disable_eager_execution()
 
 import numpy as np
 from keras import backend as K
@@ -25,8 +22,6 @@ from PIL import Image, ImageFont, ImageDraw
 from yolo3.model import yolo_eval, yolo_body, tiny_yolo_body, tiny_yolo_infusion_body, infusion_layer, yolo_infusion_body, tiny_yolo_infusion_hydra_body
 from yolo3.utils import letterbox_image
 import os,datetime
-os.environ['CUDA_VISIBLE_DEVICES'] = '0'
-from keras.utils import multi_gpu_model
 gpu_num=1
 
 
@@ -89,7 +84,7 @@ class YOLO(object):
         self.iou = 0.45
         self.class_names = self._get_class()
         self.anchors = self._get_anchors()
-        self.sess = K.get_session()
+        self.sess = tf.compat.v1.keras.backend.get_session()
         self.model_image_size = (416, 416) # fixed size or (None, None), hw
         # self.model_image_size = (480,640) # fixed size or (None, None), hw
         self.boxes, self.scores, self.classes = self.generate()
@@ -165,8 +160,6 @@ class YOLO(object):
 
         # Generate output tensor targets for filtered bounding boxes.
         self.input_image_shape = K.placeholder(shape=(2, ))
-        if gpu_num>=2:
-            self.yolo_model = multi_gpu_model(self.yolo_model, gpus=gpu_num)
         boxes, scores, classes = yolo_eval(self.yolo_model.output, self.anchors,
                 len(self.class_names), self.input_image_shape,
                 score_threshold=self.score, iou_threshold=self.iou, model_name=self.model_name)
@@ -214,7 +207,11 @@ class YOLO(object):
             if draw:
                 label = '{} {:.2f}'.format(predicted_class, score)
                 draw = ImageDraw.Draw(image)
-                label_size = draw.textsize(label, font)
+                if hasattr(draw, 'textbbox'):
+                    _, _, label_w, label_h = draw.textbbox((0, 0), label, font=font)
+                    label_size = (label_w, label_h)
+                else:
+                    label_size = draw.textsize(label, font)
 
             top, left, bottom, right = box
             top = max(0, np.floor(top + 0.5).astype('int32'))

@@ -15,6 +15,25 @@ master's thesis:
 * [Haotao Lai](https://github.com/laihaotao), [*An OpenISS Framework Specialization for Person Re-identification*](https://spectrum.library.concordia.ca/985788/), Master's thesis, August 2019, Concordia University, Montreal
 
 ---
+## Overview
+ Images and videos can be from any source, but we provided you with a sample of video and images in folders video and image. 
+ This demo can be run in an interactive and non-interactive way for both image and video default is non-interactive. You can enable interactive by passing --interactive parameters. 
+ 1) For image you provide the server with image path/name and return the classes of images.
+ 2) For video you will provide video path/name in the script argument. The output for interactive mode is a live video that dispaly classified object in each video frame. The new classified video will be stored in your video folder for both interactive and non-interactive modes.  
+
+The video sample is from youtube channel [Watched Walker](https://www.youtube.com/watch?v=DRNivy7rkTg).
+
+Images are from [YAD2K](https://github.com/allanzelener/YAD2K/tree/master/images) repostry project. 
+
+## Environment
+
+Create the Conda environment from `environment.yml` (Python 3.10, TensorFlow 2.15 with
+bundled CUDA libraries, Keras 2.15, and Conda OpenCV with Qt GUI support for `--interactive`):
+```
+conda env create -f environment.yml
+conda activate yolo-env
+```
+No separate CUDA toolkit is required; on CPU-only systems TensorFlow runs on CPU.
 
 ## Quick Start
 
@@ -26,17 +45,31 @@ master's thesis:
 wget https://pjreddie.com/media/files/yolov3.weights
 python convert.py yolov3.cfg yolov3.weights model_data/yolo.h5
 python yolo_video.py [OPTIONS...] --image, for image detection mode, OR
-python yolo_video.py [video_path] [output_path (optional)]
+python yolo_video.py --input video/v1.avi --output video/001.avi
+```
+
+For image run follwing command and the program will ask you about the image path and name:
+```
+python yolo_video.py --model model_data/yolo.h5 --classes model_data/coco_classes.txt --image 
+```
+For video non-interactive default 
+```
+python yolo_video.py --input video/v1.avi --output video/001.avi 
+```
+For video interactive  
+```
+python yolo_video.py --input video/v1.avi --output video/001.avi  --interactive
 ```
 
 For Tiny YOLOv3, just do in a similar way, just specify model path and anchor path with `--model model_file` and `--anchors anchor_file`.
 
 ### Usage
 Use --help to see usage of yolo_video.py:
+
 ```
 usage: yolo_video.py [-h] [--model MODEL] [--anchors ANCHORS]
                      [--classes CLASSES] [--gpu_num GPU_NUM] [--image]
-                     [--input] [--output]
+                     [--input] [--output] [--interactive]
 
 positional arguments:
   --input        Video input path
@@ -51,10 +84,9 @@ optional arguments:
                      model_data/coco_classes.txt
   --gpu_num GPU_NUM  Number of GPU to use, default 1
   --image            Image detection mode, will ignore all positional arguments
+  --interactive      To show live video classification 
 ```
 ---
-
-4. MultiGPU usage: use `--gpu_num N` to use N GPUs. It is passed to the [Keras multi_gpu_model()](https://keras.io/utils/#multi_gpu_model).
 
 ## Training
 
@@ -84,14 +116,12 @@ If you want to use original pretrained weights for YOLOv3:
     3. `python convert.py -w darknet53.cfg darknet53.weights model_data/darknet53_weights.h5`
     4. use model_data/darknet53_weights.h5 in train.py
 
----
-
 ## Some issues to know
 
 1. The test environment is
-    - Python 3.5.2
-    - Keras 2.1.5
-    - tensorflow 1.6.0
+    - Python 3.10
+    - Keras 2.15.0
+    - TensorFlow 2.15.1 (`tensorflow[and-cuda]`, with bundled CUDA 12.2 libraries)
 
 2. Default anchors are used. If you use your own anchors, probably some changes are needed.
 
@@ -104,3 +134,24 @@ If you want to use original pretrained weights for YOLOv3:
 6. The training strategy is for reference only. Adjust it according to your dataset and your goal. And add further strategy if needed.
 
 7. For speeding up the training process with frozen layers train_bottleneck.py can be used. It will compute the bottleneck features of the frozen model first and then only trains the last layers. This makes training on CPU possible in a reasonable time. See [this](https://blog.keras.io/building-powerful-image-classification-models-using-very-little-data.html) for more information on bottleneck features.
+
+## Multi-GPU Training
+
+The modern TensorFlow 2.x approach uses `tf.distribute.MirroredStrategy` for data-parallel training on multiple GPUs on a single node. The deprecated `keras.utils.multi_gpu_model()` has been removed from this codebase.
+
+To train on multiple GPUs, the model compilation and `fit_generator`/`fit` calls are wrapped in `g_strategy.scope()`:
+
+```python
+g_strategy = tf.distribute.MirroredStrategy()
+print("Number of GPUs in strategy: ", g_strategy.num_replicas_in_sync)
+
+with g_strategy.scope():
+    model.compile(optimizer='adam', loss='...')
+    model.fit_generator(..., epochs=...)
+```
+
+- On a single GPU node: `g_strategy.num_replicas_in_sync` = 1
+- On a 2-GPU V100 node: `g_strategy.num_replicas_in_sync` = 2
+- Learning rate should be scaled linearly with the number of GPUs
+
+The `train.py` and `train_bottleneck.py` files have been updated to use this strategy. The `reid.py` file also includes MirroredStrategy support.
